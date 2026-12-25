@@ -1,88 +1,91 @@
 package dev.soulcompanions;
 
-import java.io.File;
-import java.io.IOException;
-import java.util.UUID;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.EntityType;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Level;
 
 public final class SoulDataStore {
+    private final SoulCompanionsPlugin plugin;
     private final File file;
-    private final YamlConfiguration data;
+    private final Map<UUID, PlayerSoul> souls = new HashMap<>();
+    private YamlConfiguration data;
 
-    public SoulDataStore(File file) {
-        this.file = file;
-        this.data = YamlConfiguration.loadConfiguration(file);
+    public SoulDataStore(SoulCompanionsPlugin plugin) {
+        this.plugin = plugin;
+        this.file = new File(plugin.getDataFolder(), "data.yml");
+        load();
+    }
+
+    public PlayerSoul get(UUID uuid) {
+        return souls.computeIfAbsent(uuid, ignored -> new PlayerSoul());
     }
 
     public boolean contains(UUID uuid) {
-        return data.contains("players." + uuid);
+        return souls.containsKey(uuid);
     }
 
-    public PlayerSoulData load(UUID uuid) {
-        String path = "players." + uuid;
-        PlayerSoulData result = new PlayerSoulData();
-        String type = data.getString(path + ".type");
-        if (type != null) {
+    public void load() {
+        if (!file.exists()) {
+            plugin.getDataFolder().mkdirs();
+            data = new YamlConfiguration();
+            return;
+        }
+        data = YamlConfiguration.loadConfiguration(file);
+        souls.clear();
+        ConfigurationSection players = data.getConfigurationSection("players");
+        if (players == null) return;
+        for (String id : players.getKeys(false)) {
             try {
-                result.setType(CompanionType.parse(type));
-            } catch (IllegalArgumentException ignored) {
-                result.setType(null);
+                UUID uuid = UUID.fromString(id);
+                ConfigurationSection section = players.getConfigurationSection(id);
+                if (section == null) continue;
+                PlayerSoul soul = new PlayerSoul();
+                String type = section.getString("type");
+                if (type != null) soul.type(SoulType.parse(type));
+                for (String key : section.getKeys(false)) {
+                    switch (key) {
+                        case "soul_kills" -> {
+                            soul.soulKills(section.getInt(key));
+                        }
+                        case "berserk_unlocked" -> soul.berserkUnlocked(section.getBoolean(key));
+                        case "berserk_ready_at" -> soul.berserkReadyAt(section.getLong(key));
+                        case "selected_mob" -> soul.selectedMob(section.getString(key));
+                        case "unlocked_mobs" -> soul.unlockedMobs().addAll(section.getStringList(key));
+                        case "used_mobs" -> soul.usedMobs().addAll(section.getStringList(key));
+                        default -> { }
+                    }
+                }
+                souls.put(uuid, soul);
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("Skipping invalid player UUID in data.yml: " + id);
             }
         }
-        result.setSoulKills(data.getInt(path + ".soul_kills"));
-        result.setBerserkUnlocked(data.getBoolean(path + ".berserk_unlocked"));
-        for (String value : data.getStringList(path + ".unlocked_mobs")) {
-            try {
-                result.unlockedMobs().add(EntityType.valueOf(value));
-            } catch (IllegalArgumentException ignored) {
-                // Ignore entity types removed or renamed by a future server version.
-            }
-        }
-        String selected = data.getString(path + ".selected_mob");
-        if (selected != null) {
-            try {
-                result.setSelectedMob(EntityType.valueOf(selected));
-            } catch (IllegalArgumentException ignored) {
-                result.setSelectedMob(null);
-            }
-        }
-        return result;
     }
 
-    public void save(UUID uuid, PlayerSoulData player) {
-        String path = "players." + uuid;
-        data.set(path + ".type", player.type() == null ? null : player.type().name());
-        data.set(path + ".soul_kills", player.soulKills());
-        data.set(path + ".berserk_unlocked", player.berserkUnlocked());
-        data.set(path + ".unlocked_mobs",
-                player.unlockedMobs().stream().map(EntityType::name).sorted().toList());
-        data.set(path + ".selected_mob",
-                player.selectedMob() == null ? null : player.selectedMob().name());
-        saveFile();
-    }
-
-    public void saveAll(Iterable<java.util.Map.Entry<UUID, PlayerSoulData>> players) {
-        for (var entry : players) {
+    public void save() {
+        YamlConfiguration output = new YamlConfiguration();
+        for (Map.Entry<UUID, PlayerSoul> entry : souls.entrySet()) {
             String path = "players." + entry.getKey();
-            PlayerSoulData player = entry.getValue();
-            data.set(path + ".type", player.type() == null ? null : player.type().name());
-            data.set(path + ".soul_kills", player.soulKills());
-            data.set(path + ".berserk_unlocked", player.berserkUnlocked());
-            data.set(path + ".unlocked_mobs",
-                    player.unlockedMobs().stream().map(EntityType::name).sorted().toList());
-            data.set(path + ".selected_mob",
-                    player.selectedMob() == null ? null : player.selectedMob().name());
+            PlayerSoul soul = entry.getValue();
+            output.set(path + ".type", soul.type() == null ? null : soul.type().name());
+            output.set(path + ".soul_kills", soul.soulKills());
+            output.set(path + ".berserk_unlocked", soul.berserkUnlocked());
+            output.set(path + ".berserk_ready_at", soul.berserkReadyAt());
+            output.set(path + ".selected_mob", soul.selectedMob());
+            output.set(path + ".unlocked_mobs", soul.unlockedMobs().stream().sorted().toList());
+            output.set(path + ".used_mobs", soul.usedMobs().stream().sorted().toList());
         }
-        saveFile();
-    }
-
-    private void saveFile() {
         try {
-            data.save(file);
-        } catch (IOException exception) {
-            throw new IllegalStateException("Could not save SoulCompanions data.yml", exception);
+            output.save(file);
+            data = output;
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "Could not save data.yml", ex);
         }
     }
 }

@@ -1,28 +1,35 @@
-# Maximum number of currently alive summons owned by one player.
-max_mobs: 5
-
-# Delay between Dead Companion summons, in seconds.
+# Number of owned summoned mobs permitted at once.
+max_mobs_dead: 5
+max_mobs_reincarnated: 1
+# Delay between Dead companion summons, in seconds.
 dead_summon_cooldown: 10
-
-# Player soul kills needed to permanently unlock Berserk.
+reincarnated_spawn_once_only: true
 berserk_kills_needed: 5
-
-# Potion level: 3 applies Strength III (Bukkit amplifiers are zero-based).
+# Strength amplifier level as shown in-game (3 = Strength III).
 berserk_strength_level: 3
 berserk_duration_seconds: 3
-
-# A companion teleports back when farther than this many blocks from its owner.
-companion_follow_distance: 40
-
-# First-join players get one random companion type when enabled.
+berserk_cooldown_seconds: 300
+companion_follow_distance: 5
 random_type_on_first_join: true
-
-# Natural deaths never remove a soul by default. Enable only if you want that behavior.
+# When enabled, deaths not caused by an Alive soul-steal also remove the soul.
 lose_soul_on_natural_death: false
 
-# Soul recipe. E = Echo Shard, S = Soul Sand, N = Nether Star.
-soul_crafting_recipe:
-  enabled: true
+abilities:
+  shift_f_enabled: true
+  alive_berserk_shift_f: true
+  dead_summon_shift_f: true
+  reincarnated_summon_shift_f: true
+  cancel_hand_swap: true
+  require_sneaking: true
+
+halos:
+  alive_halo_color: WHITE
+  dead_halo_color: BLACK
+  reincarnated_halo_color: RAINBOW
+
+# Material names must be valid Bukkit materials. Change the shape and ingredient
+# mapping together if you customize the recipe.
+soul_recipe:
   shape:
     - ESE
     - SNS
@@ -31,12 +38,3 @@ soul_crafting_recipe:
     E: ECHO_SHARD
     S: SOUL_SAND
     N: NETHER_STAR
-
-# SHIFT + F (sneak + swap hand) ability controls.
-abilities:
-  shift_f_enabled: true # Master toggle for all SHIFT + F abilities.
-  alive_berserk_shift_f: true # Alive can activate unlocked Berserk.
-  dead_summon_shift_f: true # Dead can summon an undead mob.
-  reincarnated_summon_shift_f: true # Reincarnated can summon an unlocked mob.
-  cancel_hand_swap: true # Cancel F's normal offhand swap while activating an ability.
-  require_sneaking: true # If false, pressing F alone activates the ability.

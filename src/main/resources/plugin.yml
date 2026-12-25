@@ -2,12 +2,12 @@ name: SoulCompanions
 version: 1.0.0
 main: dev.soulcompanions.SoulCompanionsPlugin
 api-version: '1.21'
-description: Soul-bound companions and summoning abilities.
+description: Soul companions, summoning abilities, and Berserk Mode.
 commands:
   soul:
     description: View and manage your Soul Companion.
-    usage: /soul [info|summon|dismiss|give|reset]
+    usage: /soul [info|summon|dismiss|give|reset|gui|admin|reload]
 permissions:
   soulcompanions.admin:
-    description: Allows administering SoulCompanions.
+    description: Access SoulCompanions administration commands and GUI.
     default: op

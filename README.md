@@ -1,16 +1,20 @@
 # SoulCompanions
 
-Paper 1.21.11 plugin targeting Java 21. Build locally with `mvn package`, then
-copy `target/SoulCompanions-1.0.0.jar` into the server's `plugins` directory.
-The GitHub Actions workflow builds on pushes and manual dispatch, and uploads
-the JAR as the `SoulCompanions-jar` artifact.
+Paper 1.21.11 plugin targeting Java 21.
 
-The visible companion is an invulnerable, marker Armor Stand wearing dyed
-leather armor, with golden dust particles for the Reincarnated halo. Paper
-does not provide a built-in player-NPC/skin entity API, so this is a
-vanilla-API player-shaped visual rather than an actual custom player skin.
+## Build and install
 
-Use `/soul`, `/soul info`, `/soul summon <mob>`, and `/soul dismiss`.
-Administrators can use `/soul give <player> <type>` and `/soul reset <player>`.
-Summons use their normal Minecraft behavior; mob types without combat AI do
-not gain a new attack behavior solely by being summoned.
+From this directory, run `mvn package` with network access to the Paper Maven repository. Copy `target/SoulCompanions.jar` into the server's `plugins` directory and start the server.
+
+## Commands
+
+- `/soul` and `/soul info` show soul and ability information.
+- `/soul summon <mob>` selects the Dead or Reincarnated summon used by SHIFT + F.
+- `/soul dismiss` removes your currently loaded owned summons.
+- `/soul gui` or `/soul admin` opens the admin configuration menu.
+- `/soul reload` saves/reloads configuration and replaces the Soul recipe.
+- `/soul give <player> <alive|dead|reincarnated>` and `/soul reset <player>` require `soulcompanions.admin`.
+
+The companion is rendered as a small, invulnerable marker armor stand wearing white or black leather armor, with a particle halo. This avoids an NMS or external NPC dependency; it is a player-shaped visual approximation rather than a real player-skin NPC.
+
+Soul-steal kills leave the attacker as Alive so the five-steal Berserk progression remains usable. The victim loses their soul and companion. Natural-death soul loss can be enabled in `config.yml`; it is disabled by default.

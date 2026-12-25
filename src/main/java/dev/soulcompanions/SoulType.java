@@ -1,0 +1,13 @@
+package dev.soulcompanions;
+
+import java.util.Locale;
+
+public enum SoulType {
+    ALIVE,
+    DEAD,
+    REINCARNATED;
+
+    public static SoulType parse(String value) {
+        return value == null ? null : valueOf(value.toUpperCase(Locale.ROOT));
+    }
+}

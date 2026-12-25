@@ -1,234 +1,146 @@
 package dev.soulcompanions;
 
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 import org.bukkit.Color;
+import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.Vector;
-import dev.soulcompanions.SoulCompanionsPlugin;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public final class CompanionManager {
-    private static final Set<EntityType> UNDEAD_TYPES = EnumSet.of(
-            EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK,
-            EntityType.DROWNED, EntityType.SKELETON, EntityType.STRAY,
-            EntityType.WITHER_SKELETON, EntityType.ZOMBIFIED_PIGLIN,
-            EntityType.PHANTOM, EntityType.ZOGLIN, EntityType.WITHER,
-            EntityType.SKELETON_HORSE, EntityType.ZOMBIE_HORSE);
-
     private final SoulCompanionsPlugin plugin;
-    private final Map<UUID, UUID> companionEntities = new HashMap<>();
+    private final Map<UUID, ArmorStand> companions = new HashMap<>();
+    private BukkitTask task;
+    private int rainbowIndex;
+    private static final Color[] RAINBOW = {
+            Color.RED, Color.ORANGE, Color.YELLOW, Color.LIME, Color.AQUA, Color.BLUE, Color.FUCHSIA
+    };
 
     public CompanionManager(SoulCompanionsPlugin plugin) {
         this.plugin = plugin;
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                tick();
-            }
-        }.runTaskTimer(plugin, 1L, 3L);
     }
 
-    public static boolean isUndead(EntityType type) {
-        return UNDEAD_TYPES.contains(type);
+    public void start() {
+        task = plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1L, 5L);
     }
 
-    public void showCompanion(Player player) {
-        removeCompanion(player.getUniqueId());
-        PlayerSoulData data = plugin.playerData(player);
-        if (!data.hasSoul()) {
+    public void refresh() {
+        for (Player player : plugin.getServer().getOnlinePlayers()) update(player);
+    }
+
+    public void update(Player player) {
+        PlayerSoul soul = plugin.souls().get(player.getUniqueId());
+        if (soul.type() == null) {
+            remove(player.getUniqueId());
             return;
         }
-        ArmorStand stand = player.getWorld().spawn(player.getLocation(), ArmorStand.class, entity -> {
-            entity.setInvisible(false);
-            entity.setSmall(true);
-            entity.setMarker(true);
-            entity.setInvulnerable(true);
-            entity.setGravity(false);
-            entity.setSilent(true);
-            entity.setCollidable(false);
-            entity.setCanPickupItems(false);
-            entity.setPersistent(true);
-            entity.setArms(true);
-            entity.setBasePlate(false);
-            entity.setCustomName(data.type().displayName() + " Soul Companion");
-            entity.setCustomNameVisible(false);
-            equip(entity, data.type());
+        ArmorStand stand = companions.get(player.getUniqueId());
+        if (stand == null || !stand.isValid()) {
+            Location spawn = companionLocation(player);
+            stand = player.getWorld().spawn(spawn, ArmorStand.class);
+            stand.setSmall(true);
+            stand.setMarker(true);
+            stand.setGravity(false);
+            stand.setInvulnerable(true);
+            stand.setSilent(true);
+            stand.setCollidable(false);
+            stand.setBasePlate(false);
+            stand.setArms(true);
+            stand.setPersistent(false);
+            companions.put(player.getUniqueId(), stand);
+        }
+        stand.getEquipment().setHelmet(coloredLeather(Material.LEATHER_HELMET, soul.type()));
+        stand.getEquipment().setChestplate(coloredLeather(Material.LEATHER_CHESTPLATE, soul.type()));
+        stand.getEquipment().setLeggings(coloredLeather(Material.LEATHER_LEGGINGS, soul.type()));
+        stand.getEquipment().setBoots(coloredLeather(Material.LEATHER_BOOTS, soul.type()));
+    }
+
+    public void remove(UUID playerId) {
+        ArmorStand stand = companions.remove(playerId);
+        if (stand != null && stand.isValid()) stand.remove();
+    }
+
+    public void stop() {
+        if (task != null) task.cancel();
+        companions.values().forEach(stand -> {
+            if (stand.isValid()) stand.remove();
         });
-        companionEntities.put(player.getUniqueId(), stand.getUniqueId());
+        companions.clear();
     }
 
-    public void removeCompanion(UUID owner) {
-        UUID entityId = companionEntities.remove(owner);
-        if (entityId == null) {
-            return;
-        }
-        Entity entity = plugin.getServer().getEntity(entityId);
-        if (entity != null) {
-            entity.remove();
-        }
-    }
-
-    public void refreshCompanion(Player player) {
-        showCompanion(player);
-    }
-
-    public int ownedSummonCount(UUID owner) {
-        int count = 0;
-        for (var world : plugin.getServer().getWorlds()) {
-            for (Entity entity : world.getEntities()) {
-                if (isOwnedSummon(entity, owner)) {
-                    count++;
-                }
-            }
-        }
-        return count;
-    }
-
-    public boolean isOwnedSummon(Entity entity, UUID owner) {
-        String storedOwner = entity.getPersistentDataContainer()
-                .get(plugin.summonOwnerKey(), PersistentDataType.STRING);
-        return storedOwner != null && storedOwner.equals(owner.toString());
-    }
-
-    public void markSummon(LivingEntity entity, Player owner) {
-        entity.getPersistentDataContainer().set(
-                plugin.summonOwnerKey(), PersistentDataType.STRING, owner.getUniqueId().toString());
-        entity.setCustomNameVisible(false);
-        entity.setRemoveWhenFarAway(false);
-    }
-
-    public void dismissSummons(UUID owner) {
-        for (var world : plugin.getServer().getWorlds()) {
-            for (Entity entity : world.getEntities()) {
-                if (isOwnedSummon(entity, owner)) {
-                    entity.remove();
-                }
-            }
-        }
+    private ItemStack coloredLeather(Material material, SoulType type) {
+        ItemStack item = new ItemStack(material);
+        LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
+        meta.setColor(type == SoulType.DEAD ? Color.BLACK : Color.WHITE);
+        item.setItemMeta(meta);
+        return item;
     }
 
     private void tick() {
+        rainbowIndex = (rainbowIndex + 1) % RAINBOW.length;
         for (Player player : plugin.getServer().getOnlinePlayers()) {
-            PlayerSoulData data = plugin.playerData(player);
-            UUID id = companionEntities.get(player.getUniqueId());
-            Entity companion = id == null ? null : plugin.getServer().getEntity(id);
-            if (!data.hasSoul()) {
-                if (companion != null) {
-                    companion.remove();
-                }
-                companionEntities.remove(player.getUniqueId());
-            } else if (!(companion instanceof ArmorStand)) {
-                showCompanion(player);
-            } else {
-                Location target = companionLocation(player);
-                if (!companion.getWorld().equals(player.getWorld())) {
-                    companion.teleport(target);
-                } else {
-                    double distanceSquared = companion.getLocation().distanceSquared(target);
-                    double teleportDistance = Math.max(1,
-                            plugin.getConfig().getDouble("companion_follow_distance", 40));
-                    if (distanceSquared > teleportDistance * teleportDistance) {
-                        companion.teleport(target);
-                    } else if (distanceSquared > 0.25) {
-                        Vector toTarget = target.toVector().subtract(companion.getLocation().toVector());
-                        companion.teleport(companion.getLocation().add(toTarget.multiply(0.4)));
-                    }
-                }
-                if (data.type() == CompanionType.REINCARNATED) {
-                    drawHalo(target.clone().add(0, 1.15, 0));
-                }
+            PlayerSoul soul = plugin.souls().get(player.getUniqueId());
+            if (soul.type() == null) {
+                remove(player.getUniqueId());
+                continue;
             }
-        }
-        keepSummonsFriendly();
-    }
-
-    private void keepSummonsFriendly() {
-        for (var world : plugin.getServer().getWorlds()) {
-            for (Entity entity : world.getEntities()) {
-                if (!(entity instanceof Mob mob)) {
-                    continue;
-                }
-                String ownerValue = entity.getPersistentDataContainer()
-                        .get(plugin.summonOwnerKey(), PersistentDataType.STRING);
-                if (ownerValue == null) {
-                    continue;
-                }
-                UUID ownerId;
-                try {
-                    ownerId = UUID.fromString(ownerValue);
-                } catch (IllegalArgumentException ignored) {
-                    continue;
-                }
-                if (mob.getTarget() instanceof Player target && target.getUniqueId().equals(ownerId)) {
-                    mob.setTarget(null);
-                }
-                Player nearest = null;
-                double nearestDistance = 16 * 16;
-                for (Player candidate : world.getPlayers()) {
-                    if (candidate.getUniqueId().equals(ownerId)) {
-                        continue;
-                    }
-                    double distance = candidate.getLocation().distanceSquared(entity.getLocation());
-                    if (distance < nearestDistance) {
-                        nearest = candidate;
-                        nearestDistance = distance;
-                    }
-                }
-                if (nearest != null) {
-                    mob.setTarget(nearest);
-                }
+            update(player);
+            ArmorStand stand = companions.get(player.getUniqueId());
+            if (stand == null) continue;
+            Location target = companionLocation(player);
+            double followDistance = Math.max(1.0, plugin.getConfig().getDouble("companion_follow_distance", 5));
+            if (!stand.getWorld().equals(player.getWorld())
+                    || stand.getLocation().distanceSquared(player.getLocation()) > followDistance * followDistance
+                    || stand.getLocation().distanceSquared(target) > 0.25) {
+                stand.teleport(target);
             }
+            emitHalo(stand.getLocation(), soul.type());
         }
     }
 
     private Location companionLocation(Player player) {
-        Location location = player.getLocation();
-        Vector direction = location.getDirection().setY(0);
-        if (direction.lengthSquared() < 0.01) {
-            direction = new Vector(0, 0, 1);
-        }
-        direction.normalize();
-        Vector right = new Vector(-direction.getZ(), 0, direction.getX());
-        location.add(right.multiply(0.9)).subtract(direction.multiply(1.0)).add(0, 0.15, 0);
-        return location;
+        org.bukkit.util.Vector side = player.getLocation().getDirection().setY(0);
+        if (side.lengthSquared() < 0.001) side.setX(1);
+        side.normalize().rotateAroundY(Math.PI / 2).multiply(1.2);
+        return player.getLocation().clone().add(side).add(0, 0.15, 0);
     }
 
-    private void drawHalo(Location center) {
-        for (int i = 0; i < 12; i++) {
-            double angle = (Math.PI * 2 * i) / 12;
+    private void emitHalo(Location companion, SoulType type) {
+        Location center = companion.clone().add(0, 1.05, 0);
+        int points = 12;
+        for (int i = 0; i < points; i++) {
+            double angle = (Math.PI * 2 * i) / points;
             Location point = center.clone().add(Math.cos(angle) * 0.28, 0, Math.sin(angle) * 0.28);
-            center.getWorld().spawnParticle(Particle.END_ROD, point, 1, 0, 0, 0, 0);
+            Color color = haloColor(type, i);
+            companion.getWorld().spawnParticle(
+                    Particle.DUST, point, 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(color, 1.15f)
+            );
         }
     }
 
-    private void equip(ArmorStand stand, CompanionType type) {
-        Color color = type == CompanionType.DEAD ? Color.BLACK : Color.WHITE;
-        stand.getEquipment().setHelmet(leather(Material.LEATHER_HELMET, color));
-        stand.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, color));
-        stand.getEquipment().setLeggings(leather(Material.LEATHER_LEGGINGS, color));
-        stand.getEquipment().setBoots(leather(Material.LEATHER_BOOTS, color));
-    }
-
-    private ItemStack leather(Material material, Color color) {
-        ItemStack item = new ItemStack(material);
-        LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
-        meta.setColor(color);
-        item.setItemMeta(meta);
-        return item;
+    private Color haloColor(SoulType type, int point) {
+        String path = switch (type) {
+            case ALIVE -> "halos.alive_halo_color";
+            case DEAD -> "halos.dead_halo_color";
+            case REINCARNATED -> "halos.reincarnated_halo_color";
+        };
+        String configured = plugin.getConfig().getString(path, type == SoulType.DEAD ? "BLACK" : "WHITE");
+        if (type == SoulType.REINCARNATED && "RAINBOW".equalsIgnoreCase(configured)) {
+            return RAINBOW[(point + rainbowIndex) % RAINBOW.length];
+        }
+        try {
+            return DyeColor.valueOf(configured.toUpperCase(java.util.Locale.ROOT)).getColor();
+        } catch (IllegalArgumentException ex) {
+            return type == SoulType.DEAD ? Color.BLACK : Color.WHITE;
+        }
     }
 }

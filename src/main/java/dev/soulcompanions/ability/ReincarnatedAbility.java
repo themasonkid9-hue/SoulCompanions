@@ -1,11 +1,51 @@
 package dev.soulcompanions.ability;
 
-import org.bukkit.entity.Player;
+import dev.soulcompanions.MobTypes;
+import dev.soulcompanions.PlayerSoul;
 import dev.soulcompanions.SoulCompanionsPlugin;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 
-public final class ReincarnatedAbility implements CompanionAbility {
-    @Override
-    public void activate(SoulCompanionsPlugin plugin, Player player) {
-        plugin.activateReincarnatedSummon(player);
+public final class ReincarnatedAbility {
+    private final SoulCompanionsPlugin plugin;
+
+    public ReincarnatedAbility(SoulCompanionsPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void activate(Player player) {
+        PlayerSoul soul = plugin.souls().get(player.getUniqueId());
+        int maximum = Math.max(1, plugin.getConfig().getInt("max_mobs_reincarnated", 1));
+        if (plugin.summons().ownedBy(player.getUniqueId()).size() >= maximum) {
+            player.sendMessage("§cDismiss your active summon before summoning another.");
+            return;
+        }
+        String selected = soul.selectedMob();
+        if (selected == null) {
+            selected = soul.unlockedMobs().stream()
+                    .filter(name -> !plugin.getConfig().getBoolean("reincarnated_spawn_once_only", true)
+                            || !soul.usedMobs().contains(name))
+                    .sorted().findFirst().orElse(null);
+        }
+        if (selected == null || !soul.unlockedMobs().contains(selected)) {
+            player.sendMessage("§cYou have no mob unlocked. Kill a mob to unlock its type.");
+            return;
+        }
+        if (plugin.getConfig().getBoolean("reincarnated_spawn_once_only", true)
+                && soul.usedMobs().contains(selected)) {
+            player.sendMessage("§cYou already summoned that mob. Kill its type again to unlock it.");
+            return;
+        }
+        EntityType type = MobTypes.parse(selected);
+        if (!MobTypes.isSummonable(type) || !plugin.spawnOwned(player, type)) return;
+        if (plugin.getConfig().getBoolean("reincarnated_spawn_once_only", true)) {
+            soul.usedMobs().add(selected);
+        }
+        plugin.souls().save();
+        for (Entity entity : plugin.summons().ownedBy(player.getUniqueId())) {
+            entity.setCustomName("§d" + type.name().toLowerCase().replace('_', ' '));
+        }
+        player.sendMessage("§aReincarnated " + type.name().toLowerCase().replace('_', ' ') + ".");
     }
 }
