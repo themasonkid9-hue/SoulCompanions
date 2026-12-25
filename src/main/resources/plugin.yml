@@ -1,0 +1,16 @@
+name: SoulCompanions
+version: 1.0.0
+main: com.soulcompanions.SoulCompanionsPlugin
+api-version: '1.21'
+description: Soul companions, soul theft, and summonable allies.
+commands:
+  soul:
+    description: Check and manage your Soul Companion.
+    usage: /soul [info|summon|dismiss|give|reset]
+    permission: soulcompanions.use
+permissions:
+  soulcompanions.use:
+    default: true
+  soulcompanions.admin:
+    description: Give or reset player souls.
+    default: op

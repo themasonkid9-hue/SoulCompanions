@@ -1,0 +1,26 @@
+# Maximum number of living summons owned by one player.
+max_mobs: 5
+
+# Delay between Dead companion summons, in seconds.
+dead_summon_cooldown: 10
+
+# Distance at which a companion model is positioned beside its owner.
+companion_follow_distance: 1.25
+
+# A crafted Soul restores a random companion type for a player without a soul.
+soul_crafting_recipe:
+  enabled: true
+  shape:
+    - ESE
+    - SMS
+    - ESE
+  ingredients:
+    E: ECHO_SHARD
+    S: SOUL_SAND
+    M: NETHER_STAR
+
+# New players receive one random type when true; otherwise they begin soulless.
+random_type_on_first_join: true
+
+# Soul theft is the only supported way to lose a soul. This remains false by default.
+lose_soul_on_natural_death: false
