@@ -1,4 +1,4 @@
-package com.soulcompanions;
+package dev.soulcompanions;
 
 import java.util.Locale;
 
@@ -8,12 +8,7 @@ public enum CompanionType {
     REINCARNATED;
 
     public static CompanionType parse(String value) {
-        return value == null ? null : switch (value.toUpperCase(Locale.ROOT)) {
-            case "ALIVE" -> ALIVE;
-            case "DEAD" -> DEAD;
-            case "REINCARNATED", "REINCARNATE" -> REINCARNATED;
-            default -> null;
-        };
+        return valueOf(value.trim().toUpperCase(Locale.ROOT));
     }
 
     public String displayName() {
