@@ -8,7 +8,6 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
-import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashMap;
