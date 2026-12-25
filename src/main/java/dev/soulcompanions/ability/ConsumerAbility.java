@@ -6,10 +6,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
-public final class AliveAbility {
+public final class ConsumerAbility {
     private final SoulCompanionsPlugin plugin;
 
-    public AliveAbility(SoulCompanionsPlugin plugin) {
+    public ConsumerAbility(SoulCompanionsPlugin plugin) {
         this.plugin = plugin;
     }
 

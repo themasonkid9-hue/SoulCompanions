@@ -42,16 +42,22 @@ public final class SoulCommand implements CommandExecutor {
         int needed = plugin.getConfig().getInt("berserk_kills_needed", 5);
         String berserk = soul.berserkUnlocked() ? "Unlocked permanently" : "Locked";
         player.sendMessage("§6Soul: §f" + type + " §7| Soul steals: " + soul.soulKills() + "/" + needed
-                + " §7| Berserk: " + berserk);
+                + " §7| Berserk: " + berserk + " §7| Exorcist kills: " + soul.exorcistKills()
+                + " §7| Voidborn kills: " + soul.voidbornKills()
+                + " §7| Bloodlust: +" + soul.demonBloodlustStacks() + " hearts");
         return true;
     }
 
     private void showInfo(CommandSender sender) {
-        sender.sendMessage("§6SoulCompanions §7— abilities activate with §eSHIFT + F§7.");
-        sender.sendMessage("§fAlive: §7Steal a soul by killing a soul-bearing player; unlock permanent Berserk after "
-                + plugin.getConfig().getInt("berserk_kills_needed", 5) + " steals.");
-        sender.sendMessage("§8Dead: §7Summon undead mobs with a 10-second default cooldown.");
-        sender.sendMessage("§dReincarnated: §7Kill mobs to unlock their type, then summon it once.");
+        sender.sendMessage("§f✦ SoulCompanions Info ✦");
+        sender.sendMessage("§f♥ Alive - Consumer §7- Steal souls, 5 kills = Berserk, SHIFT + F = Strength 3 for 3s, 5m cooldown");
+        sender.sendMessage("§8☠ Dead - Corpse §7- Summon undead, SHIFT + F, 10s cooldown, max 5, mob lasts 5 seconds");
+        sender.sendMessage("§d✦ Reincarnated - Witch §7- Summon mob you killed once, SHIFT + F, only 1 mob, lasts 5 seconds");
+        sender.sendMessage("§5† Exorcist §7- Drain health, SHIFT + F = 4 block radius drain");
+        sender.sendMessage("§5◉ Voidborn - Abyss §7- Void Pull, SHIFT + F = pull enemies in 6 blocks");
+        sender.sendMessage("§4♦ Demon - Hellspawn §7- Bloodlust sword, +1 heart per drain, max 10, reset on death");
+        sender.sendMessage("§b✦ Soul §7- Craftable, max stack 1, right-click to restore soul");
+        sender.sendMessage("§e⚔ SHIFT + F §7- Activate your ability");
     }
 
     private void selectMob(CommandSender sender, String[] args) {
@@ -64,7 +70,7 @@ public final class SoulCommand implements CommandExecutor {
             return;
         }
         PlayerSoul soul = plugin.souls().get(player.getUniqueId());
-        EntityType type = MobTypes.parse(args[1]);
+        EntityType type = MobTypes.parse(String.join("_", java.util.Arrays.copyOfRange(args, 1, args.length)));
         if (!MobTypes.isSummonable(type)) {
             player.sendMessage("§cUnknown or unsummonable mob type.");
             return;
@@ -126,7 +132,7 @@ public final class SoulCommand implements CommandExecutor {
     private void give(CommandSender sender, String[] args) {
         if (!requireAdmin(sender)) return;
         if (args.length < 3) {
-            sender.sendMessage("§cUsage: /soul give <player> <alive|dead|reincarnated>");
+            sender.sendMessage("§cUsage: /soul give <player> <alive|dead|reincarnated|exorcist|voidborn|demon>");
             return;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
@@ -137,7 +143,7 @@ public final class SoulCommand implements CommandExecutor {
             type = null;
         }
         if (target == null || type == null) {
-            sender.sendMessage("§cPlayer must be online and type must be alive, dead, or reincarnated.");
+            sender.sendMessage("§cPlayer must be online and type must be alive, dead, reincarnated, exorcist, voidborn, or demon.");
             return;
         }
         plugin.setSoul(target, type);

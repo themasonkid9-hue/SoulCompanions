@@ -23,6 +23,9 @@ public final class CompanionManager {
     private static final Color[] RAINBOW = {
             Color.RED, Color.ORANGE, Color.YELLOW, Color.LIME, Color.AQUA, Color.BLUE, Color.FUCHSIA
     };
+    private static final Color[] FLAME = {
+            Color.fromRGB(255, 35, 0), Color.fromRGB(255, 90, 0), Color.fromRGB(255, 170, 0)
+    };
 
     public CompanionManager(SoulCompanionsPlugin plugin) {
         this.plugin = plugin;
@@ -55,6 +58,7 @@ public final class CompanionManager {
             stand.setBasePlate(false);
             stand.setArms(true);
             stand.setPersistent(false);
+            stand.setCustomNameVisible(false);
             companions.put(player.getUniqueId(), stand);
         }
         stand.getEquipment().setHelmet(coloredLeather(Material.LEATHER_HELMET, soul.type()));
@@ -79,7 +83,13 @@ public final class CompanionManager {
     private ItemStack coloredLeather(Material material, SoulType type) {
         ItemStack item = new ItemStack(material);
         LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
-        meta.setColor(type == SoulType.DEAD ? Color.BLACK : Color.WHITE);
+        meta.setColor(switch (type) {
+            case DEAD -> Color.BLACK;
+            case EXORCIST -> Color.GRAY;
+            case VOIDBORN -> Color.fromRGB(35, 0, 64);
+            case DEMON -> Color.fromRGB(120, 0, 0);
+            default -> Color.WHITE;
+        });
         item.setItemMeta(meta);
         return item;
     }
@@ -129,18 +139,37 @@ public final class CompanionManager {
 
     private Color haloColor(SoulType type, int point) {
         String path = switch (type) {
-            case ALIVE -> "halos.alive_halo_color";
-            case DEAD -> "halos.dead_halo_color";
-            case REINCARNATED -> "halos.reincarnated_halo_color";
+            case ALIVE -> "halos.consumer_halo";
+            case DEAD -> "halos.corpse_halo";
+            case REINCARNATED -> "halos.witch_halo";
+            case EXORCIST -> "halos.exorcist_halo";
+            case VOIDBORN -> "halos.voidborn_halo";
+            case DEMON -> "halos.demon_halo";
         };
-        String configured = plugin.getConfig().getString(path, type == SoulType.DEAD ? "BLACK" : "WHITE");
+        String configured = plugin.getConfig().getString(path, switch (type) {
+            case DEAD -> "BLACK";
+            case REINCARNATED -> "RAINBOW";
+            case EXORCIST, VOIDBORN -> "PURPLE";
+            case DEMON -> "RED_FLAME";
+            default -> "WHITE";
+        });
         if (type == SoulType.REINCARNATED && "RAINBOW".equalsIgnoreCase(configured)) {
             return RAINBOW[(point + rainbowIndex) % RAINBOW.length];
         }
+        if (type == SoulType.DEMON && "RED_FLAME".equalsIgnoreCase(configured)) {
+            return FLAME[(point + rainbowIndex) % FLAME.length];
+        }
+        if ("PURPLE_VOID".equalsIgnoreCase(configured)) return Color.fromRGB(57, 0, 94);
+        if ("RED_FLAME".equalsIgnoreCase(configured)) return Color.fromRGB(255, 35, 0);
         try {
             return DyeColor.valueOf(configured.toUpperCase(java.util.Locale.ROOT)).getColor();
         } catch (IllegalArgumentException ex) {
-            return type == SoulType.DEAD ? Color.BLACK : Color.WHITE;
+            return switch (type) {
+                case DEAD, VOIDBORN -> Color.BLACK;
+                case EXORCIST -> Color.PURPLE;
+                case DEMON -> Color.RED;
+                default -> Color.WHITE;
+            };
         }
     }
 }

@@ -1,8 +1,11 @@
 package dev.soulcompanions;
 
-import dev.soulcompanions.ability.AliveAbility;
-import dev.soulcompanions.ability.DeadAbility;
-import dev.soulcompanions.ability.ReincarnatedAbility;
+import dev.soulcompanions.ability.ConsumerAbility;
+import dev.soulcompanions.ability.CorpseAbility;
+import dev.soulcompanions.ability.DemonAbility;
+import dev.soulcompanions.ability.ExorcistAbility;
+import dev.soulcompanions.ability.VoidbornAbility;
+import dev.soulcompanions.ability.WitchAbility;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -21,6 +24,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -30,24 +34,24 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.block.Action;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.logging.Level;
 
 public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugin implements Listener {
     private final Random random = new Random();
-    private final Map<UUID, Long> deadReadyAt = new HashMap<>();
     private NamespacedKey soulItemKey;
     private NamespacedKey recipeKey;
     private SoulDataStore souls;
     private CompanionManager companions;
     private SummonManager summons;
     private SoulConfigGui gui;
-    private AliveAbility aliveAbility;
-    private DeadAbility deadAbility;
-    private ReincarnatedAbility reincarnatedAbility;
+    private ConsumerAbility consumerAbility;
+    private CorpseAbility corpseAbility;
+    private WitchAbility witchAbility;
+    private ExorcistAbility exorcistAbility;
+    private VoidbornAbility voidbornAbility;
+    private DemonAbility demonAbility;
 
     @Override
     public void onEnable() {
@@ -58,9 +62,12 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
         companions = new CompanionManager(this);
         summons = new SummonManager(this);
         gui = new SoulConfigGui(this);
-        aliveAbility = new AliveAbility(this);
-        deadAbility = new DeadAbility(this);
-        reincarnatedAbility = new ReincarnatedAbility(this);
+        consumerAbility = new ConsumerAbility(this);
+        corpseAbility = new CorpseAbility(this);
+        witchAbility = new WitchAbility(this);
+        exorcistAbility = new ExorcistAbility(this);
+        voidbornAbility = new VoidbornAbility(this);
+        demonAbility = new DemonAbility(this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(gui, this);
         getCommand("soul").setExecutor(new SoulCommand(this));
@@ -82,16 +89,13 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
     public SummonManager summons() { return summons; }
     public SoulConfigGui gui() { return gui; }
 
-    public long deadReadyAt(UUID playerId) {
-        return deadReadyAt.getOrDefault(playerId, 0L);
-    }
-
-    public void setDeadReadyAt(UUID playerId, long readyAt) {
-        deadReadyAt.put(playerId, readyAt);
-    }
-
     public void setSoul(Player player, SoulType type) {
-        souls.get(player.getUniqueId()).type(type);
+        PlayerSoul soul = souls.get(player.getUniqueId());
+        if (type != SoulType.DEMON) {
+            demonAbility.resetBloodlust(player);
+        }
+        soul.type(type);
+        if (type == SoulType.DEMON) demonAbility.applyBloodlust(player);
         companions.update(player);
         souls.save();
     }
@@ -99,12 +103,12 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
     public void resetSoul(Player player) {
         souls.get(player.getUniqueId()).reset();
         summons.dismiss(player.getUniqueId());
-        deadReadyAt.remove(player.getUniqueId());
+        demonAbility.resetBloodlust(player);
         companions.remove(player.getUniqueId());
         souls.save();
     }
 
-    public boolean spawnOwned(Player owner, EntityType type) {
+    public boolean spawnOwned(Player owner, EntityType type, int lifetimeSeconds) {
         if (!MobTypes.isSummonable(type)) {
             owner.sendMessage("§cThat entity cannot be summoned.");
             return false;
@@ -115,7 +119,7 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
             owner.sendMessage("§cThat entity cannot be controlled as a summon.");
             return false;
         }
-        summons.markOwned(entity, owner.getUniqueId());
+        summons.markOwned(entity, owner.getUniqueId(), lifetimeSeconds);
         living.setRemoveWhenFarAway(false);
         return true;
     }
@@ -124,6 +128,18 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
         reloadConfig();
         registerSoulRecipe();
         companions.refresh();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (souls.get(player.getUniqueId()).type() == SoulType.DEMON) {
+                demonAbility.applyBloodlust(player);
+            }
+        }
+        souls.save();
+    }
+
+    public boolean isEnemy(Player owner, LivingEntity target) {
+        if (!target.isValid() || target.isDead() || target == owner) return false;
+        if (target instanceof Player player) return !player.equals(owner);
+        return summons.owner(target) == null && target instanceof org.bukkit.entity.Monster;
     }
 
     public ItemStack createSoulItem() {
@@ -186,7 +202,10 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
             player.sendMessage("§dYour soul companion is " + soul.type().name() + ".");
         }
         if (firstJoin) souls.save();
-        Bukkit.getScheduler().runTask(this, () -> companions.update(player));
+        Bukkit.getScheduler().runTask(this, () -> {
+            companions.update(player);
+            if (souls.get(player.getUniqueId()).type() == SoulType.DEMON) demonAbility.applyBloodlust(player);
+        });
     }
 
     @EventHandler
@@ -201,7 +220,20 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
-        Bukkit.getScheduler().runTask(this, () -> companions.update(event.getPlayer()));
+        Bukkit.getScheduler().runTask(this, () -> {
+            Player player = event.getPlayer();
+            if (souls.get(player.getUniqueId()).type() == SoulType.DEMON) {
+                demonAbility.applyBloodlust(player);
+            } else demonAbility.resetBloodlust(player);
+            companions.update(player);
+        });
+    }
+
+    @EventHandler
+    public void onItemHeld(PlayerItemHeldEvent event) {
+        if (souls.get(event.getPlayer().getUniqueId()).type() == SoulType.DEMON) {
+            Bukkit.getScheduler().runTask(this, () -> demonAbility.applyBloodlust(event.getPlayer()));
+        }
     }
 
     @EventHandler
@@ -222,15 +254,12 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
             return;
         }
         switch (soul.type()) {
-            case ALIVE -> {
-                if (getConfig().getBoolean("abilities.alive_berserk_shift_f", true)) aliveAbility.activate(player);
-            }
-            case DEAD -> {
-                if (getConfig().getBoolean("abilities.dead_summon_shift_f", true)) deadAbility.activate(player);
-            }
-            case REINCARNATED -> {
-                if (getConfig().getBoolean("abilities.reincarnated_summon_shift_f", true)) reincarnatedAbility.activate(player);
-            }
+            case ALIVE -> { if (getConfig().getBoolean("abilities.alive_berserk_shift_f", true)) consumerAbility.activate(player); }
+            case DEAD -> { if (getConfig().getBoolean("abilities.dead_summon_shift_f", true)) corpseAbility.activate(player); }
+            case REINCARNATED -> { if (getConfig().getBoolean("abilities.reincarnated_summon_shift_f", true)) witchAbility.activate(player); }
+            case EXORCIST -> { if (getConfig().getBoolean("abilities.exorcist_shift_f", true)) exorcistAbility.activate(player); }
+            case VOIDBORN -> { if (getConfig().getBoolean("abilities.voidborn_shift_f", true)) voidbornAbility.activate(player); }
+            case DEMON -> { if (getConfig().getBoolean("abilities.demon_shift_f", true)) demonAbility.activate(player); }
         }
     }
 
@@ -239,8 +268,10 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
         Player victim = event.getEntity();
         companions.remove(victim.getUniqueId());
         PlayerSoul victimSoul = souls.get(victim.getUniqueId());
+        SoulType victimType = victimSoul.type();
         Player killer = victim.getKiller();
         boolean stolen = false;
+        boolean bloodlustReset = false;
         if (killer != null && !killer.equals(victim) && victimSoul.type() != null
                 && souls.get(killer.getUniqueId()).type() == SoulType.ALIVE) {
             PlayerSoul killerSoul = souls.get(killer.getUniqueId());
@@ -256,12 +287,32 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
             }
             stolen = true;
         }
+        if (killer != null && !killer.equals(victim)) {
+            PlayerSoul killerSoul = souls.get(killer.getUniqueId());
+            switch (killerSoul.type() == null ? SoulType.ALIVE : killerSoul.type()) {
+                case EXORCIST -> killerSoul.addExorcistKill();
+                case VOIDBORN -> killerSoul.addVoidbornKill();
+                case DEMON -> {
+                    int perKill = Math.max(1, getConfig().getInt("demon_bloodlust_hearts_per_drain", 1));
+                    int max = Math.max(0, getConfig().getInt("demon_bloodlust_max_hearts", 10));
+                    for (int i = 0; i < perKill; i++) killerSoul.addDemonBloodlustStack(max);
+                    demonAbility.applyBloodlust(killer);
+                }
+                default -> { }
+            }
+        }
         if (!stolen && getConfig().getBoolean("lose_soul_on_natural_death", false)
                 && victimSoul.type() != null) {
             victimSoul.type(null);
             companions.remove(victim.getUniqueId());
         }
-        if (stolen || getConfig().getBoolean("lose_soul_on_natural_death", false)) souls.save();
+        if (getConfig().getBoolean("demon_reset_on_death", true)
+                && victimType == SoulType.DEMON) {
+            victimSoul.demonBloodlustStacks(0);
+            bloodlustReset = true;
+        }
+        if (stolen || getConfig().getBoolean("lose_soul_on_natural_death", false)
+                || killer != null || bloodlustReset) souls.save();
     }
 
     @EventHandler
@@ -301,7 +352,7 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
             return;
         }
         UUID targetOwner = summons.owner(event.getEntity());
-        if (targetOwner != null && event.getDamager().getUniqueId().equals(targetOwner)) {
+        if (targetOwner != null && targetOwner.equals(sourceOwner)) {
             event.setCancelled(true);
         }
     }
@@ -309,8 +360,10 @@ public final class SoulCompanionsPlugin extends org.bukkit.plugin.java.JavaPlugi
     private UUID ownerOfDamager(Entity damager) {
         UUID owner = summons.owner(damager);
         if (owner != null) return owner;
+        if (damager instanceof Player player) return player.getUniqueId();
         if (damager instanceof org.bukkit.entity.Projectile projectile
                 && projectile.getShooter() instanceof Entity shooter) {
+            if (shooter instanceof Player player) return player.getUniqueId();
             return summons.owner(shooter);
         }
         return null;

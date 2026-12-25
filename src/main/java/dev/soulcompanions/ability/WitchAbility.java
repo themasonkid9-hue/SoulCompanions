@@ -7,10 +7,10 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
-public final class ReincarnatedAbility {
+public final class WitchAbility {
     private final SoulCompanionsPlugin plugin;
 
-    public ReincarnatedAbility(SoulCompanionsPlugin plugin) {
+    public WitchAbility(SoulCompanionsPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -38,7 +38,8 @@ public final class ReincarnatedAbility {
             return;
         }
         EntityType type = MobTypes.parse(selected);
-        if (!MobTypes.isSummonable(type) || !plugin.spawnOwned(player, type)) return;
+        int lifetime = Math.max(1, plugin.getConfig().getInt("witch_mob_lifetime_seconds", 5));
+        if (!MobTypes.isSummonable(type) || !plugin.spawnOwned(player, type, lifetime)) return;
         if (plugin.getConfig().getBoolean("reincarnated_spawn_once_only", true)) {
             soul.usedMobs().add(selected);
         }

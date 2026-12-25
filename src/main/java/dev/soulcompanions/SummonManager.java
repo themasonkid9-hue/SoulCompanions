@@ -18,11 +18,13 @@ import java.util.UUID;
 public final class SummonManager {
     private final SoulCompanionsPlugin plugin;
     private final NamespacedKey ownerKey;
+    private final NamespacedKey expiresAtKey;
     private BukkitTask task;
 
     public SummonManager(SoulCompanionsPlugin plugin) {
         this.plugin = plugin;
         ownerKey = new NamespacedKey(plugin, "summon_owner");
+        expiresAtKey = new NamespacedKey(plugin, "summon_expires_at");
     }
 
     public void start() {
@@ -61,8 +63,10 @@ public final class SummonManager {
         ownedBy(ownerId).forEach(Entity::remove);
     }
 
-    public void markOwned(Entity entity, UUID ownerId) {
+    public void markOwned(Entity entity, UUID ownerId, int lifetimeSeconds) {
         entity.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, ownerId.toString());
+        entity.getPersistentDataContainer().set(expiresAtKey, PersistentDataType.LONG,
+                System.currentTimeMillis() + Math.max(1, lifetimeSeconds) * 1000L);
     }
 
     private void directSummons() {
@@ -70,16 +74,22 @@ public final class SummonManager {
             for (Entity entity : world.getEntities()) {
                 UUID ownerId = owner(entity);
                 if (ownerId == null || !(entity instanceof Mob mob) || !mob.isValid()) continue;
+                Long expiresAt = entity.getPersistentDataContainer().get(expiresAtKey, PersistentDataType.LONG);
+                if (expiresAt != null && expiresAt <= System.currentTimeMillis()) {
+                    entity.remove();
+                    continue;
+                }
                 Player owner = Bukkit.getPlayer(ownerId);
                 if (owner == null || !owner.isOnline() || !owner.getWorld().equals(entity.getWorld())) continue;
                 LivingEntity target = entity.getNearbyEntities(16, 8, 16).stream()
                         .filter(LivingEntity.class::isInstance)
                         .map(LivingEntity.class::cast)
                         .filter(candidate -> candidate.isValid() && !candidate.isDead())
-                        .filter(candidate -> !(candidate instanceof Player))
                         .filter(candidate -> candidate != owner)
                         .filter(candidate -> !ownerId.equals(owner(candidate)))
-                        .filter(candidate -> candidate instanceof Monster)
+                        .filter(candidate -> candidate instanceof Player
+                                ? plugin.isEnemy(owner, candidate)
+                                : candidate instanceof Monster && plugin.isEnemy(owner, candidate))
                         .min(Comparator.comparingDouble(candidate -> candidate.getLocation().distanceSquared(entity.getLocation())))
                         .orElse(null);
                 if (target != null) mob.setTarget(target);

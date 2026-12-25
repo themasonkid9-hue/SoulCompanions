@@ -55,6 +55,11 @@ public final class SoulDataStore {
                         }
                         case "berserk_unlocked" -> soul.berserkUnlocked(section.getBoolean(key));
                         case "berserk_ready_at" -> soul.berserkReadyAt(section.getLong(key));
+                        case "dead_ready_at" -> soul.deadReadyAt(section.getLong(key));
+                        case "voidborn_ready_at" -> soul.voidbornReadyAt(section.getLong(key));
+                        case "exorcist_kills" -> soul.exorcistKills(section.getInt(key));
+                        case "voidborn_kills" -> soul.voidbornKills(section.getInt(key));
+                        case "demon_bloodlust_stacks" -> soul.demonBloodlustStacks(section.getInt(key));
                         case "selected_mob" -> soul.selectedMob(section.getString(key));
                         case "unlocked_mobs" -> soul.unlockedMobs().addAll(section.getStringList(key));
                         case "used_mobs" -> soul.usedMobs().addAll(section.getStringList(key));
@@ -77,6 +82,11 @@ public final class SoulDataStore {
             output.set(path + ".soul_kills", soul.soulKills());
             output.set(path + ".berserk_unlocked", soul.berserkUnlocked());
             output.set(path + ".berserk_ready_at", soul.berserkReadyAt());
+            output.set(path + ".dead_ready_at", soul.deadReadyAt());
+            output.set(path + ".voidborn_ready_at", soul.voidbornReadyAt());
+            output.set(path + ".exorcist_kills", soul.exorcistKills());
+            output.set(path + ".voidborn_kills", soul.voidbornKills());
+            output.set(path + ".demon_bloodlust_stacks", soul.demonBloodlustStacks());
             output.set(path + ".selected_mob", soul.selectedMob());
             output.set(path + ".unlocked_mobs", soul.unlockedMobs().stream().sorted().toList());
             output.set(path + ".used_mobs", soul.usedMobs().stream().sorted().toList());

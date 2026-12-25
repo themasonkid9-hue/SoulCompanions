@@ -1,31 +1,48 @@
-# Number of owned summoned mobs permitted at once.
+# Summon limits and lifetimes, in seconds.
 max_mobs_dead: 5
 max_mobs_reincarnated: 1
-# Delay between Dead companion summons, in seconds.
 dead_summon_cooldown: 10
+corpse_mob_lifetime_seconds: 5
+witch_mob_lifetime_seconds: 5
 reincarnated_spawn_once_only: true
+# Consumer Berserk progression and effect.
 berserk_kills_needed: 5
-# Strength amplifier level as shown in-game (3 = Strength III).
 berserk_strength_level: 3
 berserk_duration_seconds: 3
 berserk_cooldown_seconds: 300
+# Ability range, effects, and persistent Demon health bonus.
+exorcist_drain_radius: 4
+exorcist_base_drain_hearts: 0.5
+voidborn_pull_radius: 6
+voidborn_cooldown: 45
+demon_bloodlust_max_hearts: 10
+demon_bloodlust_hearts_per_drain: 1
+demon_reset_on_death: true
+# Companion visuals, first-join assignment, and natural-death behavior.
 companion_follow_distance: 5
 random_type_on_first_join: true
-# When enabled, deaths not caused by an Alive soul-steal also remove the soul.
 lose_soul_on_natural_death: false
 
+# Ability key settings.
 abilities:
   shift_f_enabled: true
   alive_berserk_shift_f: true
   dead_summon_shift_f: true
   reincarnated_summon_shift_f: true
+  exorcist_shift_f: true
+  voidborn_shift_f: true
+  demon_shift_f: true
   cancel_hand_swap: true
   require_sneaking: true
 
+# Halo colors support Bukkit dye colors plus RAINBOW, PURPLE_VOID, and RED_FLAME.
 halos:
-  alive_halo_color: WHITE
-  dead_halo_color: BLACK
-  reincarnated_halo_color: RAINBOW
+  consumer_halo: WHITE
+  corpse_halo: BLACK
+  witch_halo: RAINBOW
+  exorcist_halo: PURPLE
+  voidborn_halo: PURPLE_VOID
+  demon_halo: RED_FLAME
 
 # Material names must be valid Bukkit materials. Change the shape and ingredient
 # mapping together if you customize the recipe.
